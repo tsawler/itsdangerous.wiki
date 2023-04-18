@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>itsdangerous: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/tsawler/itsdangerous/its-dangerous.go (100.0%)</option>
+				
+				<option value="file1">github.com/tsawler/itsdangerous/token.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package itsdangerous
+
+import (
+        "crypto/subtle"
+        "encoding/base64"
+        "errors"
+        "hash"
+        "lukechampine.com/blake3"
+        "sync"
+        "time"
+)
+
+// Sword is the main struct used to sign and unsign data using this package.
+type Sword struct {
+        sync.Mutex
+        hash      hash.Hash
+        dirty     bool
+        timestamp bool
+        epoch     int64
+}
+
+// ErrInvalidSignature is returned by Unsign when the provided token's
+// signature is not valid.
+var ErrInvalidSignature = errors.New("invalid signature")
+
+// ErrShortToken is returned by Unsign when the provided token's length
+// is too short to be a valid token.
+var ErrShortToken = errors.New("token is too small to be valid")
+
+// New takes a secret key and returns a new Sword.  If no Options are provided
+// then minimal defaults will be used. NOTE: The key must be 32 bytes.
+// If a key &lt; 32 bytes is provided, it will be padded to 32 bytes.
+// If a larger key is provided it will be truncated to 64 bytes.
+// func New(key []byte, o *Options) *Sword {
+func New(key []byte, options ...func(*Sword)) *Sword <span class="cov8" title="1">{
+        // Make the key at least 32 bytes long.
+        key = padSecret(key)
+
+        // Create a map for decoding Base58.  This speeds up the process a great deal.
+        for i := 0; i &lt; len(encodeBase58Map); i++ </span><span class="cov8" title="1">{
+                decodeBase58Map[encodeBase58Map[i]] = byte(i)
+        }</span>
+
+        // Create an empty variable of type Sword.
+        <span class="cov8" title="1">s := &amp;Sword{}
+
+        // Add options, if any.
+        for _, opt := range options </span><span class="cov8" title="1">{
+                opt(s)
+        }</span>
+
+        // Add the hash to the Sword.
+        <span class="cov8" title="1">s.hash = blake3.New(32, key)
+
+        return s</span>
+}
+
+// padSecret will make the key at least 32 bytes long.
+func padSecret(key []byte) []byte <span class="cov8" title="1">{
+        // Make sure key is at least 32 characters long.
+        if len(key) &lt; 32 </span><span class="cov8" title="1">{
+                str := string(key)
+                for i := 0; i &lt; (32 - len(key)); i++ </span><span class="cov8" title="1">{
+                        str = str + " "
+                }</span>
+                <span class="cov8" title="1">key = []byte(str)</span>
+        }
+        <span class="cov8" title="1">return key</span>
+}
+
+// Epoch is a functional option that can be passed to New() to set the Epoch
+// to be used.
+func Epoch(e int64) func(*Sword) <span class="cov8" title="1">{
+        return func(s *Sword) </span><span class="cov8" title="1">{
+                s.epoch = e
+        }</span>
+}
+
+// Timestamp is a functional option that can be passed to New() to add a
+// timestamp to signatures.
+func Timestamp(s *Sword) <span class="cov8" title="1">{
+        s.timestamp = true
+}</span>
+
+// Sign signs data and returns []byte in the format `data.signature`. Optionally
+// add a timestamp and return in the format `data.timestamp.signature`
+func (s *Sword) Sign(data []byte) []byte <span class="cov8" title="1">{
+        // Build the payload
+        el := base64.RawURLEncoding.EncodedLen(s.hash.Size())
+        var t []byte
+
+        if s.timestamp </span><span class="cov8" title="1">{
+                ts := time.Now().Unix() - s.epoch
+                etl := encodeBase58Len(ts)
+                t = make([]byte, 0, len(data)+etl+el+2) // +2 for "." chars
+                t = append(t, data...)
+                t = append(t, '.')
+                t = t[0 : len(t)+etl] // expand for timestamp
+                encodeBase58(ts, t)
+        }</span> else<span class="cov8" title="1"> {
+                t = make([]byte, 0, len(data)+el+1)
+                t = append(t, data...)
+        }</span>
+
+        // Append and encode signature to token
+        <span class="cov8" title="1">t = append(t, '.')
+        tl := len(t)
+        t = t[0 : tl+el]
+
+        // Add the signature to the token
+        s.sign(t[tl:], t[0:tl-1])
+
+        // Return the token to the caller
+        return t</span>
+}
+
+// Unsign validates a signature and if successful returns the data portion of
+// the []byte. If unsuccessful it will return an error and nil for the data.
+func (s *Sword) Unsign(token []byte) ([]byte, error) <span class="cov8" title="1">{
+        tl := len(token)
+        el := base64.RawURLEncoding.EncodedLen(s.hash.Size())
+
+        // A token must be at least el+2 bytes long to be valid.
+        if tl &lt; el+2 </span><span class="cov8" title="1">{
+                return nil, ErrShortToken
+        }</span>
+
+        // Get the signature of the payload
+        <span class="cov8" title="1">dst := make([]byte, el)
+        s.sign(dst, token[0:tl-(el+1)])
+
+        if subtle.ConstantTimeCompare(token[tl-el:], dst) != 1 </span><span class="cov8" title="1">{
+                return nil, ErrInvalidSignature
+        }</span>
+
+        <span class="cov8" title="1">return token[0 : tl-(el+1)], nil</span>
+}
+
+// encodeBase58Map is the map of characters used during base58 encoding.
+const encodeBase58Map = "123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ"
+
+// decodeBase58Map is used to create a decode map, so we can decode base58 fairly fast.
+var decodeBase58Map [256]byte
+
+// sign creates the encoded signature of payload and writes to dst.
+func (s *Sword) sign(dst, payload []byte) <span class="cov8" title="1">{
+        s.Lock()
+        if s.dirty </span><span class="cov8" title="1">{
+                s.hash.Reset()
+        }</span>
+        <span class="cov8" title="1">s.dirty = true
+        s.hash.Write(payload)
+        h := s.hash.Sum(nil)
+        s.Unlock()
+
+        base64.RawURLEncoding.Encode(dst, h)</span>
+}
+
+// encodeBase58Len returns the len of base58 encoded i.
+func encodeBase58Len(i int64) int <span class="cov8" title="1">{
+        var l = 1
+        for i &gt;= 58 </span><span class="cov8" title="1">{
+                l++
+                i /= 58
+        }</span>
+        <span class="cov8" title="1">return l</span>
+}
+
+// encodeBase58 encodes time int64 into b []byte.
+func encodeBase58(i int64, b []byte) <span class="cov8" title="1">{
+        p := len(b) - 1
+        for i &gt;= 58 </span><span class="cov8" title="1">{
+                b[p] = encodeBase58Map[i%58]
+                p--
+                i /= 58
+        }</span>
+        <span class="cov8" title="1">b[p] = encodeBase58Map[i]</span>
+}
+
+// decodeBase58 parses a base58 []byte into a int64.
+func decodeBase58(b []byte) int64 <span class="cov8" title="1">{
+        var id int64
+        for p := range b </span><span class="cov8" title="1">{
+                id = id*58 + int64(decodeBase58Map[b[p]])
+        }</span>
+        <span class="cov8" title="1">return id</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package itsdangerous
+
+import (
+        "encoding/base64"
+        "time"
+)
+
+// Token is used to parse out a []byte token provided by Sign().
+type Token struct {
+        Payload   []byte
+        Timestamp time.Time
+}
+
+// Parse will parse the []byte token returned from Sign based on the Sword
+// Options into a Token struct. For this to work correctly the Sword Options need
+// to match that of what was used when the token was initially created.
+func (s *Sword) Parse(t []byte) Token <span class="cov8" title="1">{
+        tl := len(t)
+        el := base64.RawURLEncoding.EncodedLen(s.hash.Size())
+
+        token := Token{}
+
+        if s.timestamp </span><span class="cov8" title="1">{
+                // we need to find out how many bytes the timestamp is.
+                // so lets start at the start of the hash, and work back looking for our
+                // separator - XXX: I'm sure there's room for improvement here.
+                for i := tl - (el + 2); i &gt;= 0; i-- </span><span class="cov8" title="1">{
+                        if t[i] == '.' </span><span class="cov8" title="1">{
+                                token.Payload = t[0:i]
+                                token.Timestamp = time.Unix(decodeBase58(t[i+1:tl-(el+1)])+s.epoch, 0)
+                                break</span>
+                        }
+                }
+        } else<span class="cov8" title="1"> {
+                token.Payload = t[0 : tl-(el+1)]
+        }</span>
+
+        <span class="cov8" title="1">return token</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
